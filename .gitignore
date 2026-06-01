@@ -1,0 +1,12 @@
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# AI System Local DBs (REBUILD ON EACH MACHINE)
+.ai_cache/*.db
+.ai_cache/vector_db/
+
+# Python
+__pycache__/
+*.pyc
