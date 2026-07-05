@@ -1,6 +1,15 @@
-import chromadb
 import os
-import pathspec
+import fnmatch
+
+try:
+    import chromadb
+except ImportError:
+    chromadb = None
+
+try:
+    import pathspec
+except ImportError:
+    pathspec = None
 
 # --- CONFIGURATION ---
 DB_DIR = ".ai_cache"
@@ -10,12 +19,40 @@ COLLECTION_NAME = "project_files"
 
 def get_ignore_spec():
     ignore_files = [".gitignore", ".claudeignore", ".geminiignore"]
-    patterns = [".git/", ".ai_cache/", "*.png", "*.jpg", "*.jpeg", "*.pdf", "*.DS_Store", "node_modules/", "DerivedData/"]
+    patterns = [
+        ".git/",
+        ".venv/",
+        ".ai_cache/project_context.db",
+        ".ai_cache/vector_db/",
+        ".ai_cache/__pycache__/",
+        "*.png",
+        "*.jpg",
+        "*.jpeg",
+        "*.pdf",
+        "*.DS_Store",
+        "node_modules/",
+        "DerivedData/",
+    ]
     for f in ignore_files:
         if os.path.exists(f):
             with open(f, "r") as fh:
                 patterns.extend(fh.readlines())
-    return pathspec.PathSpec.from_lines('gitwildmatch', patterns)
+    patterns = [p.strip() for p in patterns if p.strip() and not p.strip().startswith("#")]
+    if pathspec:
+        return pathspec.PathSpec.from_lines('gitwildmatch', patterns)
+    return patterns
+
+def should_ignore(spec, rel_path):
+    rel_path = rel_path.replace(os.sep, "/")
+    if hasattr(spec, "match_file"):
+        return spec.match_file(rel_path)
+    for pattern in spec:
+        p = pattern.rstrip("/")
+        if pattern.endswith("/") and (rel_path == p or rel_path.startswith(p + "/")):
+            return True
+        if fnmatch.fnmatch(rel_path, pattern) or fnmatch.fnmatch(os.path.basename(rel_path), pattern):
+            return True
+    return False
 
 def chunk_text(text, size=1000, overlap=100):
     chunks = []
@@ -24,6 +61,10 @@ def chunk_text(text, size=1000, overlap=100):
     return chunks
 
 def sync_vector_db():
+    if chromadb is None:
+        print("Vector sync skipped: chromadb is not installed. Keyword search fallback is still available.")
+        return
+
     if not os.path.exists(DB_DIR):
         os.makedirs(DB_DIR)
         
@@ -35,13 +76,13 @@ def sync_vector_db():
     
     for root, dirs, files in os.walk("."):
         rel_root = os.path.relpath(root, ".")
-        if rel_root != "." and spec.match_file(rel_root + "/"):
+        if rel_root != "." and should_ignore(spec, rel_root + "/"):
             dirs[:] = []
             continue
 
         for file in files:
             rel_path = os.path.join(rel_root, file)
-            if spec.match_file(rel_path):
+            if should_ignore(spec, rel_path):
                 continue
             
             full_path = os.path.join(root, file)

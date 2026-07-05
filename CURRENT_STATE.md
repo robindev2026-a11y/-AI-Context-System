@@ -22,3 +22,31 @@
 
 ## Known Issues / Open Decisions
 - [Item 1]
+
+## Context Cache Usage
+
+First-time setup:
+
+```bash
+bash setup.sh
+```
+
+Search project memory:
+
+```bash
+./ai-lookup "roles"
+```
+
+Save reusable lookup answers:
+
+```bash
+./ai-save "roles" "The project uses one login identity with role assignments." AI.md CURRENT_STATE.md
+```
+
+After significant changes:
+
+```bash
+.venv/bin/python .ai_cache/update_cache.py
+```
+
+Python 3.12 is recommended for ChromaDB semantic search.

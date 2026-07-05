@@ -6,6 +6,7 @@
 # AI System Local DBs (REBUILD ON EACH MACHINE)
 .ai_cache/*.db
 .ai_cache/vector_db/
+.venv/
 
 # Python
 __pycache__/

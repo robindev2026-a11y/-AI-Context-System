@@ -1,8 +1,14 @@
 import sqlite3
 import hashlib
 import os
-import pathspec
 import subprocess
+import sys
+import fnmatch
+
+try:
+    import pathspec
+except ImportError:
+    pathspec = None
 
 # --- CONFIGURATION ---
 DB_DIR = ".ai_cache"
@@ -11,14 +17,41 @@ DB_PATH = os.path.join(DB_DIR, DB_NAME)
 PROJECT_ROOT = "."
 
 def get_ignore_spec():
-    # standard ignore files
     ignore_files = [".gitignore", ".claudeignore", ".geminiignore"]
-    patterns = [".git/", ".ai_cache/", "*.png", "*.jpg", "*.jpeg", "*.pdf", "*.DS_Store", "node_modules/", "DerivedData/"]
+    patterns = [
+        ".git/",
+        ".venv/",
+        ".ai_cache/project_context.db",
+        ".ai_cache/vector_db/",
+        ".ai_cache/__pycache__/",
+        "*.png",
+        "*.jpg",
+        "*.jpeg",
+        "*.pdf",
+        "*.DS_Store",
+        "node_modules/",
+        "DerivedData/",
+    ]
     for f in ignore_files:
         if os.path.exists(f):
             with open(f, "r") as fh:
                 patterns.extend(fh.readlines())
-    return pathspec.PathSpec.from_lines('gitwildmatch', patterns)
+    patterns = [p.strip() for p in patterns if p.strip() and not p.strip().startswith("#")]
+    if pathspec:
+        return pathspec.PathSpec.from_lines('gitwildmatch', patterns)
+    return patterns
+
+def should_ignore(spec, rel_path):
+    rel_path = rel_path.replace(os.sep, "/")
+    if hasattr(spec, "match_file"):
+        return spec.match_file(rel_path)
+    for pattern in spec:
+        p = pattern.rstrip("/")
+        if pattern.endswith("/") and (rel_path == p or rel_path.startswith(p + "/")):
+            return True
+        if fnmatch.fnmatch(rel_path, pattern) or fnmatch.fnmatch(os.path.basename(rel_path), pattern):
+            return True
+    return False
 
 def get_file_hash(path):
     hasher = hashlib.md5()
@@ -53,13 +86,13 @@ def update_cache():
 
     for root, dirs, files in os.walk(PROJECT_ROOT):
         rel_root = os.path.relpath(root, PROJECT_ROOT)
-        if rel_root != "." and spec.match_file(rel_root + "/"):
+        if rel_root != "." and should_ignore(spec, rel_root + "/"):
             dirs[:] = [] # skip this directory
             continue
 
         for file in files:
             rel_path = os.path.join(rel_root, file)
-            if spec.match_file(rel_path):
+            if should_ignore(spec, rel_path):
                 continue
             
             total_count += 1
@@ -88,7 +121,7 @@ def update_cache():
         try:
             script_path = os.path.join(DB_DIR, "vector_sync.py")
             if os.path.exists(script_path):
-                subprocess.run(["python3", script_path])
+                subprocess.run([sys.executable, script_path], check=False)
         except Exception as e:
             print(f"Vector sync failed: {e}")
 

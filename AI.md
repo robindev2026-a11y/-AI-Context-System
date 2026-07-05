@@ -12,13 +12,33 @@ This project uses a hybrid caching system to speed up processing:
 - **Metadata Cache:** `.ai_cache/project_context.db` (SQLite) for fast change detection.
 - **Semantic Memory:** `.ai_cache/vector_db` (ChromaDB) for conceptual searches.
 - **Sync Script:** `.ai_cache/update_cache.py`
-Run `python3 .ai_cache/update_cache.py` after significant file changes.
+- **Saved Lookup Memory:** `AI_LOOKUP_MEMORY.md` for compact reusable answers.
+Run `.venv/bin/python .ai_cache/update_cache.py` after significant file changes.
+
+## Auto Lookup Rule
+When the user asks a project-memory question, automatically use:
+
+```bash
+./ai-lookup "<user question or topic>"
+```
+
+Read the highest-signal returned files or snippets before answering.
+
+## Auto Save Rule
+After answering a project-memory question, save the compact result when the answer required lookup, correction, or reasoning that should be reused:
+
+```bash
+./ai-save "<question or topic>" "<compact durable answer>" <source files...>
+```
+
+Do not save temporary command output, secrets, real user data, or one-off status updates.
 
 ## Post-Task Protocol
 After completing a task:
 1. Update **CHANGELOG.md** with a new entry.
 2. Update **CURRENT_STATE.md** if architecture or goals changed.
-3. Run the sync script to update the machine-readable cache.
+3. Save reusable lookup answers with `./ai-save` when applicable.
+4. Run the sync script to update the machine-readable cache.
 
 ---
 *Status: ACTIVE | System: Living Knowledge Base*

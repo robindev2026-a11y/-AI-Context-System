@@ -17,26 +17,43 @@ When working with AI agents on evolving codebases, context decays. This system s
     chmod +x setup.sh
     ./setup.sh
     ```
-3.  Install dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
+
+The setup script creates a local `.venv`, installs `.ai_cache/requirements.txt`, and builds the first cache. Python 3.12 is recommended for ChromaDB.
+
+If your default Python is too new for a dependency, pass the interpreter explicitly:
+
+```bash
+AI_CONTEXT_PYTHON=/path/to/python3.12 ./setup.sh
+```
 
 ## 🛠 Usage Protocol
 
 Add this instruction to your AI agent's initial prompt or `.cursorrules`:
-> "Read AI.md and follow the protocol. Sync project memory using `.ai_cache/update_cache.py` before starting."
+> "Read AI.md and follow the protocol. Use `./ai-lookup` for project-memory questions. Save reusable lookup results with `./ai-save`. Sync project memory using `.venv/bin/python .ai_cache/update_cache.py` after file changes."
 
 ### File Structure:
 - **`AI.md`**: The entry point/bootloader for any AI agent.
 - **`CURRENT_STATE.md`**: The live snapshot of architecture and active goals.
 - **`CHANGELOG.md`**: Chronological history of technical decisions.
+- **`AI_LOOKUP_MEMORY.md`**: Compact reusable answers learned through lookup.
 - **`.ai_cache/`**: Contains the local databases and synchronization logic.
+- **`ai-lookup`**: Short semantic lookup helper.
+- **`ai-save`**: Save compact lookup answers.
 
 ## 🧠 Core Scripts
 - `update_cache.py`: Detects file changes and syncs metadata to SQLite.
 - `vector_sync.py`: Indexes the codebase into ChromaDB for conceptual search.
-- `search_cache.py`: Utility to test what the AI "remembers" about a concept.
+- `search_cache.py`: Searches saved lookup memory first, then semantic memory, with keyword fallback.
+- `save_lookup.py`: Appends durable answers to `AI_LOOKUP_MEMORY.md`.
+
+## 🔎 Daily Use
+
+```bash
+./ai-lookup "roles"
+./ai-lookup "native apps"
+./ai-save "roles" "The project uses one login identity with role assignments." AI.md CURRENT_STATE.md
+.venv/bin/python .ai_cache/update_cache.py
+```
 
 ---
 *Open Source | Distributed under MIT License*
